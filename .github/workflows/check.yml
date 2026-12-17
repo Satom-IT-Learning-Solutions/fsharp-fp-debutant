@@ -1,0 +1,60 @@
+name: Vérifications F#
+
+on:
+  push:
+    branches:
+      - "*"
+    tags:
+      - "ex-*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+run-name: "Vérification ${{ github.ref_name }}"
+
+jobs:
+  starters:
+    name: Compilation des starters
+    runs-on: ubuntu-latest
+    if: github.ref_type == 'branch'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Restaurer et construire les starters
+        run: |
+          dotnet restore starters/01/Starter.fsproj
+          dotnet build starters/01/Starter.fsproj --no-restore
+          for n in 02 03 04 05 06 07 08; do dotnet restore "starters/$n/Starter.fsproj"; dotnet build "starters/$n/Starter.fsproj" --no-restore; done
+
+  milestone:
+    name: Tests du jalon
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref_name, 'ex-')
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Sélectionner le jalon
+        shell: bash
+        run: |
+          case "${GITHUB_REF_NAME}" in
+            ex-01) n=01 ;;
+            ex-02) n=02 ;;
+            ex-03) n=03 ;;
+            ex-04) n=04 ;;
+            ex-05) n=05 ;;
+            ex-06) n=06 ;;
+            ex-07) n=07 ;;
+            ex-08) n=08 ;;
+            ex-09) n=08 ;;
+            *) echo "Jalon inconnu: ${GITHUB_REF_NAME}"; exit 1 ;;
+          esac
+          echo "TEST_NUMBER=$n" >> "$GITHUB_ENV"
+      - name: Restaurer
+        run: dotnet restore "tests/${TEST_NUMBER}/Tests.fsproj"
+      - name: Construire et tester
+        run: dotnet test "tests/${TEST_NUMBER}/Tests.fsproj" --no-restore -p:CourseTargetProject="../../starters/${TEST_NUMBER}/Starter.fsproj"
